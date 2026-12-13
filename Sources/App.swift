@@ -220,7 +220,7 @@ struct RootView: View {
             .capTypeSize()
         }
         .task { // reconecta con la última IP
-            // Depuración sin TV: `-screen remote|pin|discover` (y en remote `-page 0…2`, `-sheet apps|settings`, `-fail <código>`; en discover `-sheet tvs`).
+            // Depuración sin TV: `-screen remote|pin|discover` (y en remote `-page 0…2`, `-sheet apps|settings`, `-volumeBar YES`, `-fail <código>`; en discover `-sheet tvs`).
             if let screen = UserDefaults.standard.string(forKey: "screen") {
                 tv.demo = true
                 name = String(localized: "Tele")
