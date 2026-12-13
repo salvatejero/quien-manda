@@ -83,6 +83,19 @@ final class TVTests: XCTestCase {
         XCTAssertEqual(SavedTV.decode(""), [])
     }
 
+    func testParseInputsPrefersUserLabel() throws {
+        let json = #"[[{"uri":"extInput:hdmi?port=1","title":"HDMI 1","label":"PlayStation","connection":true},{"uri":"extInput:hdmi?port=2","title":"HDMI 2","label":" ","connection":false},{"title":"sin uri"}]]"#
+        let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [Any]
+        XCTAssertEqual(TV.parseInputs(result), [TV.Input(uri: "extInput:hdmi?port=1", name: "PlayStation"), TV.Input(uri: "extInput:hdmi?port=2", name: "HDMI 2")])
+        XCTAssertEqual(TV.parseInputs([]), [])
+    }
+
+    func testInputKeyMatchesPlayingContent() {
+        XCTAssertEqual(TV.inputKey(from: "extInput:hdmi?port=3"), "Hdmi3")
+        XCTAssertEqual(TV.inputKey(from: "tv:dvbt?trip=1.2.3"), "Tv")
+        XCTAssertEqual(TV.inputKey(from: "extInput:composite?port=1"), "extInput:composite?port=1")
+    }
+
     func testAuthCookieFromSetCookie() {
         let url = URL(string: "http://192.0.2.20/sony/accessControl")!
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,

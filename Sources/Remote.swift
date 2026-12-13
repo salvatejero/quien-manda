@@ -19,6 +19,7 @@ struct RemoteView: View {
     @State private var toast: String?
     @State private var volume: TV.Volume?
     @State private var input = ""
+    @State private var inputs = TV.Input.fallback
     @State private var showApps = UserDefaults.standard.string(forKey: "sheet") == "apps"
     @State private var showSettings = UserDefaults.standard.string(forKey: "sheet") == "settings"
     @State private var showKeyboard = UserDefaults.standard.string(forKey: "sheet") == "keyboard"
@@ -337,9 +338,10 @@ struct RemoteView: View {
                 }
                 Text("Entradas").scaledFont(24, .bold).padding(.top, 6 * k).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 8 * k) {
-                    ForEach([("HDMI 1", "Hdmi1"), ("HDMI 2", "Hdmi2"), ("HDMI 3", "Hdmi3"), ("HDMI 4", "Hdmi4"), ("TV digital", "Tv")] as [(LocalizedStringResource, String)], id: \.1) { label, name in
-                        inputRow(label, name)
+                    ForEach(inputs, id: \.uri) { item in
+                        inputRow(item.name, TV.inputKey(from: item.uri)) { try await tv.selectInput(item) }
                     }
+                    inputRow(String(localized: "TV digital"), "Tv") { try await tv.press(["Tv"]) }
                 }
             }
         }
@@ -361,11 +363,11 @@ struct RemoteView: View {
         .minHeight(88)
     }
 
-    private func inputRow(_ label: LocalizedStringResource, _ name: String) -> some View {
+    private func inputRow(_ label: String, _ name: String, select: @escaping () async throws -> Void) -> some View {
         let selected = input == name
         return Button {
-            run("Entrada \(String(localized: label))") {
-                try await tv.press([name])
+            run("Entrada \(label)") {
+                try await select()
                 Task { try? await Task.sleep(for: .seconds(1.5)); await refreshInput() } // la TV tarda en cambiar
             }
             input = name
@@ -380,7 +382,7 @@ struct RemoteView: View {
                 }
                 .frame(width: 18 * k, height: 18 * k) // mismo ancho para que los textos queden alineados
                 .accessibilityHidden(true)
-                Text(label)
+                Text(verbatim: label)
                 Spacer()
                 if selected { Text("Activa").scaledFont(13, .semibold).foregroundStyle(Color.ink).accessibilityHidden(true) }
             }
@@ -433,6 +435,7 @@ struct RemoteView: View {
     private func refresh() async {
         volume = (try? await tv.volume()) ?? volume
         await tv.refreshPower()
+        if let list = await tv.inputs(), !list.isEmpty { inputs = list }
         await refreshInput()
     }
 
