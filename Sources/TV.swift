@@ -58,14 +58,7 @@ final class TV {
         // getRemoteControllerInfo responde sin autenticar; esto no, así que confirma que la TV aceptará las teclas.
         let info: [Any]
         do { info = try await call("system", "getSystemInformation") }
-        catch Failure.http(401), Failure.http(403) {
-            guard psk.isEmpty else { throw Failure.badPSK }
-            // Cookie caducada: se pide otra (la TV mostrará un PIN si ya no reconoce al cliente).
-            Keychain.save(nil, ip)
-            auth = nil
-            try await register(pin: nil)
-            info = try await call("system", "getSystemInformation")
-        }
+        catch let Failure.http(code) where (code == 401 || code == 403) && !psk.isEmpty { throw Failure.badPSK }
         model = (info.first as? [String: Any])?["model"] as? String ?? "BRAVIA"
         isOn = (try? await powerIsActive()) ?? true
         apps = nil
@@ -83,11 +76,13 @@ final class TV {
             return
         }
         guard let code = names.lazy.compactMap({ self.codes[$0] }).first else { throw Failure.unknownKey(names[0]) }
-        var request = request("ircc")
-        request.setValue("\"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"", forHTTPHeaderField: "SOAPACTION")
-        request.setValue("text/xml; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.soap(code).data(using: .utf8)
-        try await send(request)
+        try await renewing {
+            var request = request("ircc")
+            request.setValue("\"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"", forHTTPHeaderField: "SOAPACTION")
+            request.setValue("text/xml; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Self.soap(code).data(using: .utf8)
+            try await send(request)
+        }
     }
 
     /// IRCC no despierta la TV en standby; setPowerStatus sí.
@@ -176,7 +171,20 @@ final class TV {
     }
 
     private func call(_ service: String, _ method: String, params: [Any] = []) async throws -> [Any] {
-        try await rpc(service, method, params: params).result
+        try await renewing { try await rpc(service, method, params: params).result }
+    }
+
+    /// La cookie del PIN caduca (unos 14 días) o la TV la olvida: con 401/403 se pide otra con `actRegister`
+    /// (sin PIN si la TV aún reconoce al cliente) y se repite una vez. Si la TV pide PIN, sale `needsPin`.
+    private func renewing<T>(_ operation: () async throws -> T) async throws -> T {
+        do { return try await operation() }
+        catch let Failure.http(code) where (code == 401 || code == 403) && psk.isEmpty && auth != nil {
+            log.notice("cookie rechazada (\(code)), se renueva")
+            Keychain.save(nil, ip)
+            auth = nil
+            try await register(pin: nil)
+            return try await operation()
+        }
     }
 
     private func rpc(_ service: String, _ method: String, params: [Any] = [], headers: [String: String] = [:]) async throws -> (result: [Any], response: HTTPURLResponse) {

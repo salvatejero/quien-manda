@@ -166,3 +166,51 @@ final class TVTests: XCTestCase {
         XCTAssertNotNil(stale)
     }
 }
+
+/// Cookie del PIN caducada (#17): la TV da 401, se renueva con actRegister sin PIN y la orden se repite.
+@MainActor
+final class CookieRenewalTests: XCTestCase {
+    /// TV falsa: acepta solo la cookie `valid`; actRegister sin PIN la entrega.
+    final class FakeTV: URLProtocol {
+        nonisolated(unsafe) static var paths: [String] = []
+        nonisolated(unsafe) static var valid = "nueva"
+        override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "10.255.0.1" }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let url = request.url!
+            Self.paths.append(url.lastPathComponent)
+            var status = 200, headers = ["Content-Type": "application/json"]
+            var body = #"{"result":[],"id":1}"#
+            if url.lastPathComponent == "accessControl" {
+                headers["Set-Cookie"] = "auth=\(Self.valid); Path=/sony/; Max-Age=1209600"
+            } else if request.value(forHTTPHeaderField: "Cookie") != "auth=\(Self.valid)" {
+                status = 401
+            } else if url.lastPathComponent == "system" {
+                body = #"{"result":[{"model":"KD-TEST"},[{"name":"Confirm","value":"AAAA"}]],"id":1}"#
+            }
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    override func setUp() { URLProtocol.registerClass(FakeTV.self); FakeTV.paths = []; FakeTV.valid = "nueva" }
+    override func tearDown() { URLProtocol.unregisterClass(FakeTV.self); Keychain.save(nil, "10.255.0.1") }
+
+    func testExpiredCookieIsRenewedWithoutPin() async throws {
+        let tv = TV()
+        tv.ip = "10.255.0.1"
+        Keychain.save("caducada", tv.ip)
+        try await tv.connect()
+        XCTAssertEqual(Keychain.load(tv.ip), "nueva")
+        XCTAssertEqual(FakeTV.paths.prefix(3), ["system", "accessControl", "system"])
+
+        // A media sesión caduca la cookie: la tecla se reenvía tras renovarla.
+        FakeTV.valid = "otra"
+        FakeTV.paths = []
+        try await tv.press(["Confirm"])
+        XCTAssertEqual(FakeTV.paths, ["ircc", "accessControl", "ircc"])
+        XCTAssertEqual(Keychain.load(tv.ip), "otra")
+    }
+}

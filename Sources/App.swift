@@ -197,7 +197,7 @@ struct RootView: View {
                     case .pin:
                         PinView(name: name, onBack: { stage = .discover }) { await connect(pin: $0) }
                     case .remote:
-                        RemoteView(tv: tv, name: name.isEmpty ? tv.ip : name) { message = nil; stage = .discover }
+                        RemoteView(tv: tv, name: name.isEmpty ? tv.ip : name) { message = nil; stage = .discover } onPin: { stage = .pin }
                     }
                 }
                 .frame(width: wide && stage == .remote ? geo.size.width : 390 * k)

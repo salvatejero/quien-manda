@@ -5,6 +5,8 @@ struct RemoteView: View {
     let tv: TV
     let name: String
     var onDevices: () -> Void
+    /// La cookie del PIN caducó y la TV ya no reconoce el mando: hay que pedir el PIN otra vez.
+    var onPin: () -> Void = {}
     @Environment(\.k) private var k
     @Environment(\.wide) private var wide
     @Environment(\.dynamicTypeSize) private var type
@@ -436,6 +438,8 @@ struct RemoteView: View {
             do {
                 try await action()
                 status = String(localized: "Enviado · \(String(localized: label))")
+            } catch TV.Failure.needsPin {
+                onPin()
             } catch {
                 status = String(localized: "Sin enviar · \(String(localized: label))")
                 toast = error.localizedDescription
