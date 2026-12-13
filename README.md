@@ -212,7 +212,7 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Identidad: icono (oscuro y tintado), splash y 27 iconos propios de `resources/quien-manda` | ✅ simulador |
 | Varias teles guardadas: «Mis teles» (icono ☰ en «Busca tu tele») para cambiar, renombrar u olvidar (borra IP, PSK y cookie del llavero) | ✅ simulador; falta probar con TV real |
 | Bug: tras un rato en segundo plano las teclas fallaban («La tele no responde» / «no admite esta orden»). Se reintenta una vez si la conexión keep-alive llega muerta (-1005); fallos de red en el log (`category:tv`) | ✅ probado con TV real |
-| Reconexión directa al mando con la cookie del PIN guardada en el llavero | 🧪 falta probar con TV real |
+| Reconexión directa al mando con la cookie del PIN guardada en el llavero; si caduca (también a media sesión) se renueva con `actRegister` sin PIN y se repite la orden, y si la tele pide PIN se abre su pantalla (#17) | 🟡 lógica probada en tests; falta probar con TV real |
 | Búsqueda por SSDP | ❌ descartada: necesita el entitlement de multicast y Bonjour + barrido ya lo cubren |
 | Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | ✅ publicada en la App Store |
 | Resto de la hoja de ruta (1.1 y lo nuevo): WOL, entradas reales, barra de volumen, Siri y widgets, Apple Watch… | ⏳ [PLAN.md §7](PLAN.md) |
