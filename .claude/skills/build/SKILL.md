@@ -15,15 +15,18 @@ xcodegen generate -q
 ## Tests (criterio de terminado)
 ```sh
 xcodebuild test -project QuienManda.xcodeproj -scheme QuienManda \
-  -destination 'platform=iOS Simulator,name=iPhone Air' 2>&1 \
+  -destination 'platform=iOS Simulator,name=iPhone Air,OS=26.5' 2>&1 \
   | grep -E "error:|warning:|Test Case.*(passed|failed)|TEST (SUCCEEDED|FAILED)"
 ```
+
+> El destino lleva `OS=26.5`: sin él, `xcodebuild` busca el iPhone Air en el iOS más reciente (27.x), donde no existe, y falla con «Unable to find a device matching the provided destination specifier». Si se cambia el simulador, `xcrun simctl list devices available` dice en qué iOS está.
+
 No uses `-quiet` sin el grep: oculta el resultado de los tests.
 
 ## Ejecutar en el simulador
 ```sh
 xcodebuild build -project QuienManda.xcodeproj -scheme QuienManda \
-  -destination 'platform=iOS Simulator,name=iPhone Air' -derivedDataPath build -quiet
+  -destination 'platform=iOS Simulator,name=iPhone Air,OS=26.5' -derivedDataPath build -quiet
 xcrun simctl boot "iPhone Air" 2>/dev/null; open -a Simulator
 xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/QuienManda.app
 xcrun simctl launch booted es.julia.angela.app.quienmanda
