@@ -12,6 +12,8 @@ struct RemoteView: View {
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric private var ts: CGFloat = 1
     @AppStorage("fab") private var fab = true
+    @AppStorage("haptics") private var haptics = true
+    @AppStorage("awake") private var awake = false
     @State private var page = UserDefaults.standard.integer(forKey: "page")
     @State private var status = String(localized: "Lista para enviar órdenes")
     @State private var toast: String?
@@ -69,7 +71,9 @@ struct RemoteView: View {
             }
         }
         .padding(EdgeInsets(top: 20 * k, leading: 20 * k, bottom: 24 * k, trailing: 20 * k))
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .sensoryFeedback(trigger: taps) { _, _ in haptics ? .impact(weight: .light) : nil }
+        .onChange(of: awake, initial: true) { UIApplication.shared.isIdleTimerDisabled = awake }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .toast($toast)
         .task { await refresh() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
@@ -701,7 +705,20 @@ struct SettingsView: View {
     var onBack: () -> Void
     @Environment(\.k) private var k
     @AppStorage("fab") private var fab = true
+    @AppStorage("haptics") private var haptics = true
+    @AppStorage("awake") private var awake = false
     @AppStorage("panelApps") private var raw = PanelApp.defaults
+
+    private func setting(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).scaledFont(15, .semibold)
+                Text(detail).scaledFont(13).foregroundStyle(Color.muted)
+            }
+        }
+        .padding(EdgeInsets(top: 12 * k, leading: 16 * k, bottom: 12 * k, trailing: 12 * k))
+        .modifier(Card())
+    }
 
     var body: some View {
         let apps = PanelApp.decode(raw)
@@ -715,14 +732,9 @@ struct SettingsView: View {
                     Text("Configuración").scaledFont(24, .bold).accessibilityAddTraits(.isHeader)
                 }
 
-                Toggle(isOn: $fab) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Botón flotante").scaledFont(15, .semibold)
-                        Text("Mostrar Apps sobre el mando").scaledFont(13).foregroundStyle(Color.muted)
-                    }
-                }
-                .padding(EdgeInsets(top: 12 * k, leading: 16 * k, bottom: 12 * k, trailing: 12 * k))
-                .modifier(Card())
+                setting("Botón flotante", "Mostrar Apps sobre el mando", isOn: $fab)
+                setting("Pantalla siempre encendida", "El móvil no se bloquea mientras usas el mando", isOn: $awake)
+                setting("Vibración", "Al pulsar las teclas", isOn: $haptics)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Apps del panel").scaledFont(17, .semibold).accessibilityAddTraits(.isHeader)
