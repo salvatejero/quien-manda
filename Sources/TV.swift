@@ -99,6 +99,12 @@ final class TV {
         return volume
     }
 
+    /// Fija el volumen del altavoz de la TV (0…max).
+    func setVolume(_ level: Int) async throws {
+        if demo { return }
+        _ = try await call("audio", "setAudioVolume", params: [["target": "speaker", "volume": "\(level)"]])
+    }
+
     /// Re-lee el encendido (la TV pudo apagarse o encenderse con su mando mientras la app estaba en segundo plano).
     func refreshPower() async {
         if !demo { isOn = (try? await powerIsActive()) ?? isOn }

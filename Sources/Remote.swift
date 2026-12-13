@@ -18,6 +18,8 @@ struct RemoteView: View {
     @State private var status = String(localized: "Lista para enviar órdenes")
     @State private var toast: String?
     @State private var volume: TV.Volume?
+    @State private var showVolume = UserDefaults.standard.bool(forKey: "volumeBar") // `-volumeBar YES` para verla abierta
+    @State private var level = 0.0
     @State private var input = ""
     @State private var inputs = TV.Input.fallback
     @State private var showApps = UserDefaults.standard.string(forKey: "sheet") == "apps"
@@ -36,7 +38,7 @@ struct RemoteView: View {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(spacing: 16 * k) {
                         header
-                        statusRow
+                        statusRow.zIndex(1)
                         mando
                     }
                     .frame(width: 350 * k)
@@ -59,7 +61,7 @@ struct RemoteView: View {
                 VStack(spacing: 16 * k) {
                     header
                     tabs(0..<3)
-                    statusRow
+                    statusRow.zIndex(1)
                     TabView(selection: $page) {
                         mando.padding(24 * k).tag(0)
                         numeros.padding(24 * k).tag(1)
@@ -149,28 +151,73 @@ struct RemoteView: View {
         .modifier(Card(radius: 26))
     }
 
+    /// La barra de volumen flota encima del mando (zIndex en el padre) para no empujarlo hacia abajo.
     private var statusRow: some View {
         HStack(spacing: 12 * k) {
             Text(status).lineLimit(2).foregroundStyle(Color.muted)
             Spacer(minLength: 0)
-            if let volume {
-                HStack(spacing: 12 * k) {
-                    Text(volume.muted ? "Silencio" : "Vol \(volume.level)")
-                    Capsule().fill(Color.line)
-                        .frame(width: 56 * k, height: 4 * k)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Color.verde)
-                                .frame(width: 56 * k * (volume.muted ? 0 : CGFloat(volume.level) / CGFloat(max(volume.max, 1))))
-                        }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Volumen")
-                .accessibilityValue(volume.muted ? Text("Silencio") : Text("\(volume.level) de \(volume.max)"))
-            }
+            if let volume { volumeIndicator(volume) }
         }
         .scaledFont(13)
         .foregroundStyle(Color.muted)
         .frame(minHeight: 20 * k)
+        .overlay(alignment: .top) {
+            if showVolume, let volume {
+                volumeBar(volume)
+                    .offset(y: 30 * k)
+            }
+        }
+    }
+
+    /// Toca el indicador para abrir la barra de volumen.
+    private func volumeIndicator(_ volume: TV.Volume) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) { showVolume.toggle() }
+        } label: {
+            HStack(spacing: 12 * k) {
+                Text(volume.muted ? "Silencio" : "Vol \(volume.level)")
+                Capsule().fill(Color.line)
+                    .frame(width: 56 * k, height: 4 * k)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color.verde)
+                            .frame(width: 56 * k * (volume.muted ? 0 : CGFloat(volume.level) / CGFloat(max(volume.max, 1))))
+                    }
+            }
+            .padding(.vertical, 12 * k).contentShape(Rectangle()).padding(.vertical, -12 * k) // área táctil de 44 pt sin mover la fila
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Volumen")
+        .accessibilityValue(volume.muted ? Text("Silencio") : Text("\(volume.level) de \(volume.max)"))
+        .accessibilityHint("Muestra u oculta la barra de volumen")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// Barra con `setAudioVolume`: al arrastrar se envía sin apilar órdenes y, al soltar, el valor final.
+    private func volumeBar(_ volume: TV.Volume) -> some View {
+        HStack(spacing: 12 * k) {
+            Slider(value: $level, in: 0...Double(max(volume.max, 1))) { Text("Volumen") }
+                onEditingChanged: { editing in if !editing { setVolume(final: true) } }
+            Text(verbatim: "\(Int(level.rounded()))").monospacedDigit().frame(minWidth: 28 * k, alignment: .trailing)
+        }
+        .tint(Color.verde)
+        .padding(.horizontal, 16 * k)
+        .frame(minHeight: 52 * k)
+        .modifier(Card(radius: 26))
+        .onChange(of: level) { setVolume(final: false) }
+        .onAppear { level = Double(volume.level) }
+        .onChange(of: volume.level) { level = Double(volume.level) } // ± y silencio también mueven la barra
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func setVolume(final: Bool) {
+        let target = Int(level.rounded())
+        guard target != volume?.level else { return }
+        run("Volumen", coalescing: !final) {
+            let level = Int(level.rounded()) // el último valor de la barra, no el de cuando se encoló
+            try await tv.setVolume(level)
+            volume = tv.demo ? volume.map { TV.Volume(level: level, max: $0.max, muted: false) } : try? await tv.volume()
+        }
     }
 
     private func dots(_ shown: Range<Int>) -> some View {
