@@ -104,12 +104,42 @@ final class TV {
         if !demo { isOn = (try? await powerIsActive()) ?? isOn }
     }
 
-    /// Tecla de la entrada que está en pantalla ("Hdmi2", "Tv"), o "" si es una app; nil si no se pudo leer.
+    /// Entrada que está en pantalla, como la da `inputKey` ("Hdmi2", "Tv", otra URI), o "" si es una app; nil si no se pudo leer.
     func currentInput() async -> String? {
         if demo { return nil }
         guard let info = try? await call("avContent", "getPlayingContentInfo"),
               let uri = (info.first as? [String: Any])?["uri"] as? String else { return nil }
         return Self.inputKey(from: uri)
+    }
+
+    struct Input: Equatable {
+        let uri: String
+        let name: String
+        /// Si la TV no da su lista: HDMI 1 a 4.
+        static let fallback = (1...4).map { Input(uri: "extInput:hdmi?port=\($0)", name: "HDMI \($0)") }
+    }
+
+    /// Entradas externas de la TV con el nombre que les puso el usuario; nil si la TV no lo admite.
+    func inputs() async -> [Input]? {
+        if demo { return [Input(uri: "extInput:hdmi?port=1", name: "PlayStation"), Input(uri: "extInput:hdmi?port=2", name: "HDMI 2"),
+                          Input(uri: "extInput:cec?type=player&port=3&logicalAddr=4", name: "Blu-ray"), Input(uri: "extInput:hdmi?port=4", name: "Barra de sonido")] }
+        return (try? await call("avContent", "getCurrentExternalInputsStatus")).map(Self.parseInputs)
+    }
+
+    /// HDMI con su tecla IRCC (probada con TV real); el resto (CEC, componentes…) con `setPlayContent`.
+    func selectInput(_ input: Input) async throws {
+        if demo { return }
+        if let port = Self.hdmiPort(from: input.uri), has(["Hdmi\(port)"]) { return try await press(["Hdmi\(port)"]) }
+        _ = try await call("avContent", "setPlayContent", params: [["uri": input.uri]])
+    }
+
+    /// result = [[{uri, title, label, connection, icon}]]; `label` es el nombre que puso el usuario y puede venir vacío.
+    nonisolated static func parseInputs(_ result: [Any]) -> [Input] {
+        (result.first as? [[String: Any]] ?? []).compactMap { item in
+            guard let uri = item["uri"] as? String else { return nil }
+            let label = (item["label"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            return Input(uri: uri, name: label.isEmpty ? item["title"] as? String ?? uri : label)
+        }
     }
 
     /// Escribe en el campo de texto abierto en la TV (sustituye su contenido). `setTextForm` 1.0, texto plano.
@@ -277,7 +307,8 @@ final class TV {
 
     nonisolated static func inputKey(from uri: String) -> String {
         if let port = hdmiPort(from: uri) { return "Hdmi\(port)" }
-        return uri.hasPrefix("tv:") ? "Tv" : ""
+        if uri.hasPrefix("tv:") { return "Tv" }
+        return uri.hasPrefix("extInput:") ? uri : "" // CEC, componentes…: su URI; una app: ""
     }
 
     /// result = [[{title, uri, icon}]]

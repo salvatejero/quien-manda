@@ -1930,18 +1930,6 @@
         }
       }
     },
-    "HDMI 1" : {
-      "shouldTranslate" : false
-    },
-    "HDMI 2" : {
-      "shouldTranslate" : false
-    },
-    "HDMI 3" : {
-      "shouldTranslate" : false
-    },
-    "HDMI 4" : {
-      "shouldTranslate" : false
-    },
     "Hecha por" : {
       "localizations" : {
         "es" : {
