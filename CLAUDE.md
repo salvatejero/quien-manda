@@ -28,7 +28,7 @@ y el estado de cada funcionalidad en `README.md`.
 Están en la skill `build` (`.claude/skills/build/SKILL.md`). Resumen:
 ```sh
 xcodegen generate
-xcodebuild test -project QuienManda.xcodeproj -scheme QuienManda -destination 'platform=iOS Simulator,name=iPhone Air'
+xcodebuild test -project QuienManda.xcodeproj -scheme QuienManda -destination 'platform=iOS Simulator,name=iPhone Air,OS=26.5'
 ```
 
 ## Protocolo BRAVIA
