@@ -90,6 +90,13 @@ final class TVTests: XCTestCase {
         XCTAssertEqual(TV.parseInputs([]), [])
     }
 
+    func testParsePlayingForHeader() {
+        XCTAssertEqual(TV.parsePlaying(["uri": "tv:dvbt?trip=1.2.3", "dispNum": "005", "title": "La 1", "programTitle": "Telediario "]),
+                       TV.Playing(key: "Tv", text: "005 · La 1 · Telediario"))
+        XCTAssertEqual(TV.parsePlaying(["uri": "extInput:hdmi?port=2", "title": "HDMI 2", "programTitle": ""]), TV.Playing(key: "Hdmi2", text: "HDMI 2"))
+        XCTAssertNil(TV.parsePlaying(["title": "sin uri"]))
+    }
+
     func testInputKeyMatchesPlayingContent() {
         XCTAssertEqual(TV.inputKey(from: "extInput:hdmi?port=3"), "Hdmi3")
         XCTAssertEqual(TV.inputKey(from: "tv:dvbt?trip=1.2.3"), "Tv")
