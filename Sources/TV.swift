@@ -110,12 +110,22 @@ final class TV {
         if !demo { isOn = (try? await powerIsActive()) ?? isOn }
     }
 
-    /// Entrada que está en pantalla, como la da `inputKey` ("Hdmi2", "Tv", otra URI), o "" si es una app; nil si no se pudo leer.
-    func currentInput() async -> String? {
-        if demo { return nil }
-        guard let info = try? await call("avContent", "getPlayingContentInfo"),
-              let uri = (info.first as? [String: Any])?["uri"] as? String else { return nil }
-        return Self.inputKey(from: uri)
+    /// Lo que está en pantalla: `key` como la da `inputKey` ("Hdmi2", "Tv", otra URI) y un texto para la cabecera.
+    struct Playing: Equatable { var key: String; var text: String }
+
+    /// nil si no se pudo leer (una app en pantalla da error 7; la pantalla apagada, 40005).
+    func playing() async -> Playing? {
+        if demo { return Playing(key: "Hdmi1", text: "HDMI 1") }
+        guard let info = (try? await call("avContent", "getPlayingContentInfo"))?.first as? [String: Any] else { return nil }
+        return Self.parsePlaying(info)
+    }
+
+    /// TV: "5 · La 1 · Telediario" (`dispNum`, `title`, `programTitle`); entrada externa: su `title`.
+    nonisolated static func parsePlaying(_ info: [String: Any]) -> Playing? {
+        guard let uri = info["uri"] as? String else { return nil }
+        let parts = uri.hasPrefix("tv:") ? [info["dispNum"], info["title"], info["programTitle"]] : [info["title"]]
+        let text = parts.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return Playing(key: inputKey(from: uri), text: text)
     }
 
     struct Input: Equatable {

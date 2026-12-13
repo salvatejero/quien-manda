@@ -21,6 +21,8 @@ struct RemoteView: View {
     @State private var showVolume = UserDefaults.standard.bool(forKey: "volumeBar") // `-volumeBar YES` para verla abierta
     @State private var level = 0.0
     @State private var input = ""
+    /// Texto de la cabecera: canal y programa, o el nombre de la entrada; "" si es una app.
+    @State private var nowPlaying = ""
     @State private var inputs = TV.Input.fallback
     @State private var showApps = UserDefaults.standard.string(forKey: "sheet") == "apps"
     @State private var showSettings = UserDefaults.standard.string(forKey: "sheet") == "settings"
@@ -123,7 +125,12 @@ struct RemoteView: View {
                 Text(tv.model).scaledFont(20, .heavy).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 8 * k) {
                     Circle().fill(tv.isOn ? Color.verde : .muted).frame(width: 8 * k, height: 8 * k).accessibilityHidden(true)
-                    Text(tv.isOn ? "\(name) · Conectada" : "\(name) · En espera").lineLimit(2)
+                    Group {
+                        if !tv.isOn { Text("\(name) · En espera") }
+                        else if nowPlaying.isEmpty { Text("\(name) · Conectada") }
+                        else { Text(verbatim: "\(name) · \(nowPlaying)") }
+                    }
+                    .lineLimit(2)
                 }
                 .scaledFont(13)
                 .foregroundStyle(Color.muted)
@@ -468,14 +475,19 @@ struct RemoteView: View {
 
     private func send(_ label: LocalizedStringResource, _ names: [String], coalescing: Bool = false) {
         let audio = names.contains { ["VolumeUp", "VolumeDown", "Mute"].contains($0) }
+        let channel = names.contains { $0.hasPrefix("Channel") || $0.hasPrefix("Num") }
         run(label, coalescing: coalescing) {
             try await tv.press(names)
             if audio { volume = try? await tv.volume() }
+            if channel { Task { try? await Task.sleep(for: .seconds(2)); await refreshInput() } } // la TV tarda en cambiar
         }
     }
 
+    /// Entrada activa y texto de la cabecera; con una app en pantalla se queda la última entrada marcada.
     private func refreshInput() async {
-        if let current = await tv.currentInput() { input = current }
+        let playing = await tv.playing()
+        if let playing { input = playing.key }
+        nowPlaying = playing.map { p in inputs.first { TV.inputKey(from: $0.uri) == p.key }?.name ?? p.text } ?? ""
     }
 
     /// Al conectar y al volver a primer plano: volumen, encendido y entrada activa.
