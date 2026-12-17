@@ -197,7 +197,7 @@ struct RootView: View {
                     case .pin:
                         PinView(name: name, onBack: { stage = .discover }) { await connect(pin: $0) }
                     case .remote:
-                        RemoteView(tv: tv, name: name.isEmpty ? tv.ip : name) { message = nil; stage = .discover }
+                        RemoteView(tv: tv, name: name.isEmpty ? tv.ip : name) { message = nil; stage = .discover } onPin: { stage = .pin } onLost: { await relocate() }
                     }
                 }
                 .frame(width: wide && stage == .remote ? geo.size.width : 390 * k)
@@ -220,7 +220,7 @@ struct RootView: View {
             .capTypeSize()
         }
         .task { // reconecta con la última IP
-            // Depuración sin TV: `-screen remote|pin|discover` (y en remote `-page 0…2`, `-sheet apps|settings`, `-fail <código>`; en discover `-sheet tvs`).
+            // Depuración sin TV: `-screen remote|pin|discover` (y en remote `-page 0…2`, `-sheet apps|settings`, `-volumeBar YES`, `-fail <código>`; en discover `-sheet tvs`).
             if let screen = UserDefaults.standard.string(forKey: "screen") {
                 tv.demo = true
                 name = String(localized: "Tele")
@@ -286,11 +286,7 @@ struct RootView: View {
             if known == nil { learnCastID(of: ip) }
             return nil
         } catch TV.Failure.http(0) where retrying {
-            if let id = SavedTV.decode(savedRaw).first(where: { $0.ip == ip })?.castID,
-               let newIP = await find(castID: id, notAt: ip) {
-                move(to: newIP, castID: id)
-                return await connect(pin: pin, retrying: false)
-            }
+            if await relocate() { return await connect(pin: pin, retrying: false) }
             return TV.Failure.http(0).localizedDescription
         } catch TV.Failure.needsPin {
             stage = .pin
@@ -305,15 +301,33 @@ struct RootView: View {
         let local = Discovery() // instancia propia: no pisa el NWBrowser de DiscoverView
         local.start(sweep: false)
         defer { local.stop() }
-        for _ in 0..<(seconds * 5) {
+        for _ in 0..<(seconds * 5) where !Task.isCancelled {
             if let found = local.tvs.first(where: match) { return found }
             try? await Task.sleep(for: .milliseconds(200))
         }
         return nil
     }
 
+    /// La tele no responde: si se conoce su castID, la busca en otra IP y se mueve a ella. También desde el mando.
+    private func relocate() async -> Bool {
+        guard let id = SavedTV.decode(savedRaw).first(where: { $0.ip == ip })?.castID,
+              let newIP = await find(castID: id, notAt: ip) else { return false }
+        move(to: newIP, castID: id)
+        tv.ip = newIP // la cookie y la PSK siguen en memoria en `tv`
+        return true
+    }
+
+    /// Bonjour y barrido de la subred a la vez; gana el primero. Bonjour solo puede dar la IP vieja si iOS la tiene en caché.
     private func find(castID: String, notAt old: String) async -> String? {
-        await browse(seconds: 5) { $0.castID == castID && $0.ip != old }?.ip
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask { await browse(seconds: 5) { $0.castID == castID && $0.ip != old }?.ip }
+            group.addTask { await Discovery.sweep(castID: castID, notAt: old) }
+            for await found in group where found != nil {
+                group.cancelAll()
+                return found
+            }
+            return nil
+        }
     }
 
     /// En segundo plano: guarda el castID de la tele conectada para poder reencontrarla si cambia de IP.

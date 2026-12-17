@@ -83,6 +83,26 @@ final class TVTests: XCTestCase {
         XCTAssertEqual(SavedTV.decode(""), [])
     }
 
+    func testParseInputsPrefersUserLabel() throws {
+        let json = #"[[{"uri":"extInput:hdmi?port=1","title":"HDMI 1","label":"PlayStation","connection":true},{"uri":"extInput:hdmi?port=2","title":"HDMI 2","label":" ","connection":false},{"title":"sin uri"}]]"#
+        let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [Any]
+        XCTAssertEqual(TV.parseInputs(result), [TV.Input(uri: "extInput:hdmi?port=1", name: "PlayStation"), TV.Input(uri: "extInput:hdmi?port=2", name: "HDMI 2")])
+        XCTAssertEqual(TV.parseInputs([]), [])
+    }
+
+    func testParsePlayingForHeader() {
+        XCTAssertEqual(TV.parsePlaying(["uri": "tv:dvbt?trip=1.2.3", "dispNum": "005", "title": "La 1", "programTitle": "Telediario "]),
+                       TV.Playing(key: "Tv", text: "005 · La 1 · Telediario"))
+        XCTAssertEqual(TV.parsePlaying(["uri": "extInput:hdmi?port=2", "title": "HDMI 2", "programTitle": ""]), TV.Playing(key: "Hdmi2", text: "HDMI 2"))
+        XCTAssertNil(TV.parsePlaying(["title": "sin uri"]))
+    }
+
+    func testInputKeyMatchesPlayingContent() {
+        XCTAssertEqual(TV.inputKey(from: "extInput:hdmi?port=3"), "Hdmi3")
+        XCTAssertEqual(TV.inputKey(from: "tv:dvbt?trip=1.2.3"), "Tv")
+        XCTAssertEqual(TV.inputKey(from: "extInput:composite?port=1"), "extInput:composite?port=1")
+    }
+
     func testAuthCookieFromSetCookie() {
         let url = URL(string: "http://192.0.2.20/sony/accessControl")!
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
@@ -112,20 +132,16 @@ final class TVTests: XCTestCase {
         defaults.removePersistentDomain(forName: "test-psk")
     }
 
-    /// Los tres cafés existen en la configuración local y se pueden comprar (y repetir: son consumibles).
+    /// Los tres cafés existen en la configuración local y son consumibles (se pueden repetir).
+    /// La compra no se prueba aquí: `purchase()` necesita una escena en primer plano y desde xcodebuild se queda colgado (#1).
+    /// Se prueba a mano en Xcode con `Tests/Cafe.storekit`.
     @MainActor
     func testCoffeeProducts() async throws {
         let session = try SKTestSession(configurationFileNamed: "Cafe")
         session.disableDialogs = true
-        session.clearTransactions()
         let products = try await Product.products(for: Coffee.ids)
         XCTAssertEqual(Set(products.map(\.id)), Set(Coffee.ids))
         XCTAssertTrue(products.allSatisfy { $0.type == .consumable })
-        let coffee = try XCTUnwrap(products.first { $0.id == Coffee.ids[0] })
-        for _ in 0..<2 {
-            guard case .success(.verified(let transaction)) = try await coffee.purchase() else { return XCTFail("compra fallida") }
-            await transaction.finish()
-        }
     }
 
     /// Un icono descargado una vez sale del disco aunque la TV ya no esté (ni la memoria).
@@ -164,5 +180,53 @@ final class TVTests: XCTestCase {
         Monogram.memory = [:]
         let stale = await Monogram.load(source)
         XCTAssertNotNil(stale)
+    }
+}
+
+/// Cookie del PIN caducada (#17): la TV da 401, se renueva con actRegister sin PIN y la orden se repite.
+@MainActor
+final class CookieRenewalTests: XCTestCase {
+    /// TV falsa: acepta solo la cookie `valid`; actRegister sin PIN la entrega.
+    final class FakeTV: URLProtocol {
+        nonisolated(unsafe) static var paths: [String] = []
+        nonisolated(unsafe) static var valid = "nueva"
+        override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "10.255.0.1" }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let url = request.url!
+            Self.paths.append(url.lastPathComponent)
+            var status = 200, headers = ["Content-Type": "application/json"]
+            var body = #"{"result":[],"id":1}"#
+            if url.lastPathComponent == "accessControl" {
+                headers["Set-Cookie"] = "auth=\(Self.valid); Path=/sony/; Max-Age=1209600"
+            } else if request.value(forHTTPHeaderField: "Cookie") != "auth=\(Self.valid)" {
+                status = 401
+            } else if url.lastPathComponent == "system" {
+                body = #"{"result":[{"model":"KD-TEST"},[{"name":"Confirm","value":"AAAA"}]],"id":1}"#
+            }
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    override func setUp() { URLProtocol.registerClass(FakeTV.self); FakeTV.paths = []; FakeTV.valid = "nueva" }
+    override func tearDown() { URLProtocol.unregisterClass(FakeTV.self); Keychain.save(nil, "10.255.0.1") }
+
+    func testExpiredCookieIsRenewedWithoutPin() async throws {
+        let tv = TV()
+        tv.ip = "10.255.0.1"
+        Keychain.save("caducada", tv.ip)
+        try await tv.connect()
+        XCTAssertEqual(Keychain.load(tv.ip), "nueva")
+        XCTAssertEqual(FakeTV.paths.prefix(3), ["system", "accessControl", "system"])
+
+        // A media sesión caduca la cookie: la tecla se reenvía tras renovarla.
+        FakeTV.valid = "otra"
+        FakeTV.paths = []
+        try await tv.press(["Confirm"])
+        XCTAssertEqual(FakeTV.paths, ["ircc", "accessControl", "ircc"])
+        XCTAssertEqual(Keychain.load(tv.ip), "otra")
     }
 }

@@ -5,16 +5,27 @@ struct RemoteView: View {
     let tv: TV
     let name: String
     var onDevices: () -> Void
+    /// La cookie del PIN caducó y la TV ya no reconoce el mando: hay que pedir el PIN otra vez.
+    var onPin: () -> Void = {}
+    /// La tele no responde: la busca por si ha cambiado de IP. `true` si la encontró (y `tv.ip` ya es la nueva).
+    var onLost: () async -> Bool = { false }
     @Environment(\.k) private var k
     @Environment(\.wide) private var wide
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric private var ts: CGFloat = 1
     @AppStorage("fab") private var fab = true
+    @AppStorage("haptics") private var haptics = true
+    @AppStorage("awake") private var awake = false
     @State private var page = UserDefaults.standard.integer(forKey: "page")
     @State private var status = String(localized: "Lista para enviar órdenes")
     @State private var toast: String?
     @State private var volume: TV.Volume?
+    @State private var showVolume = UserDefaults.standard.bool(forKey: "volumeBar") // `-volumeBar YES` para verla abierta
+    @State private var level = 0.0
     @State private var input = ""
+    /// Texto de la cabecera: canal y programa, o el nombre de la entrada; "" si es una app.
+    @State private var nowPlaying = ""
+    @State private var inputs = TV.Input.fallback
     @State private var showApps = UserDefaults.standard.string(forKey: "sheet") == "apps"
     @State private var showSettings = UserDefaults.standard.string(forKey: "sheet") == "settings"
     @State private var showKeyboard = UserDefaults.standard.string(forKey: "sheet") == "keyboard"
@@ -31,7 +42,7 @@ struct RemoteView: View {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(spacing: 16 * k) {
                         header
-                        statusRow
+                        statusRow.zIndex(1)
                         mando
                     }
                     .frame(width: 350 * k)
@@ -54,7 +65,7 @@ struct RemoteView: View {
                 VStack(spacing: 16 * k) {
                     header
                     tabs(0..<3)
-                    statusRow
+                    statusRow.zIndex(1)
                     TabView(selection: $page) {
                         mando.padding(24 * k).tag(0)
                         numeros.padding(24 * k).tag(1)
@@ -67,7 +78,9 @@ struct RemoteView: View {
             }
         }
         .padding(EdgeInsets(top: 20 * k, leading: 20 * k, bottom: 24 * k, trailing: 20 * k))
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .sensoryFeedback(trigger: taps) { _, _ in haptics ? .impact(weight: .light) : nil }
+        .onChange(of: awake, initial: true) { UIApplication.shared.isIdleTimerDisabled = awake }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .toast($toast)
         .task { await refresh() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
@@ -114,7 +127,12 @@ struct RemoteView: View {
                 Text(tv.model).scaledFont(20, .heavy).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 8 * k) {
                     Circle().fill(tv.isOn ? Color.verde : .muted).frame(width: 8 * k, height: 8 * k).accessibilityHidden(true)
-                    Text(tv.isOn ? "\(name) · Conectada" : "\(name) · En espera").lineLimit(2)
+                    Group {
+                        if !tv.isOn { Text("\(name) · En espera") }
+                        else if nowPlaying.isEmpty { Text("\(name) · Conectada") }
+                        else { Text(verbatim: "\(name) · \(nowPlaying)") }
+                    }
+                    .lineLimit(2)
                 }
                 .scaledFont(13)
                 .foregroundStyle(Color.muted)
@@ -142,28 +160,73 @@ struct RemoteView: View {
         .modifier(Card(radius: 26))
     }
 
+    /// La barra de volumen flota encima del mando (zIndex en el padre) para no empujarlo hacia abajo.
     private var statusRow: some View {
         HStack(spacing: 12 * k) {
             Text(status).lineLimit(2).foregroundStyle(Color.muted)
             Spacer(minLength: 0)
-            if let volume {
-                HStack(spacing: 12 * k) {
-                    Text(volume.muted ? "Silencio" : "Vol \(volume.level)")
-                    Capsule().fill(Color.line)
-                        .frame(width: 56 * k, height: 4 * k)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Color.verde)
-                                .frame(width: 56 * k * (volume.muted ? 0 : CGFloat(volume.level) / CGFloat(max(volume.max, 1))))
-                        }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Volumen")
-                .accessibilityValue(volume.muted ? Text("Silencio") : Text("\(volume.level) de \(volume.max)"))
-            }
+            if let volume { volumeIndicator(volume) }
         }
         .scaledFont(13)
         .foregroundStyle(Color.muted)
         .frame(minHeight: 20 * k)
+        .overlay(alignment: .top) {
+            if showVolume, let volume {
+                volumeBar(volume)
+                    .offset(y: 30 * k)
+            }
+        }
+    }
+
+    /// Toca el indicador para abrir la barra de volumen.
+    private func volumeIndicator(_ volume: TV.Volume) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) { showVolume.toggle() }
+        } label: {
+            HStack(spacing: 12 * k) {
+                Text(volume.muted ? "Silencio" : "Vol \(volume.level)")
+                Capsule().fill(Color.line)
+                    .frame(width: 56 * k, height: 4 * k)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color.verde)
+                            .frame(width: 56 * k * (volume.muted ? 0 : CGFloat(volume.level) / CGFloat(max(volume.max, 1))))
+                    }
+            }
+            .padding(.vertical, 12 * k).contentShape(Rectangle()).padding(.vertical, -12 * k) // área táctil de 44 pt sin mover la fila
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Volumen")
+        .accessibilityValue(volume.muted ? Text("Silencio") : Text("\(volume.level) de \(volume.max)"))
+        .accessibilityHint("Muestra u oculta la barra de volumen")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// Barra con `setAudioVolume`: al arrastrar se envía sin apilar órdenes y, al soltar, el valor final.
+    private func volumeBar(_ volume: TV.Volume) -> some View {
+        HStack(spacing: 12 * k) {
+            Slider(value: $level, in: 0...Double(max(volume.max, 1))) { Text("Volumen") }
+                onEditingChanged: { editing in if !editing { setVolume(final: true) } }
+            Text(verbatim: "\(Int(level.rounded()))").monospacedDigit().frame(minWidth: 28 * k, alignment: .trailing)
+        }
+        .tint(Color.verde)
+        .padding(.horizontal, 16 * k)
+        .frame(minHeight: 52 * k)
+        .modifier(Card(radius: 26))
+        .onChange(of: level) { setVolume(final: false) }
+        .onAppear { level = Double(volume.level) }
+        .onChange(of: volume.level) { level = Double(volume.level) } // ± y silencio también mueven la barra
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func setVolume(final: Bool) {
+        let target = Int(level.rounded())
+        guard target != volume?.level else { return }
+        run("Volumen", coalescing: !final) {
+            let level = Int(level.rounded()) // el último valor de la barra, no el de cuando se encoló
+            try await tv.setVolume(level)
+            volume = tv.demo ? volume.map { TV.Volume(level: level, max: $0.max, muted: false) } : try? await tv.volume()
+        }
     }
 
     private func dots(_ shown: Range<Int>) -> some View {
@@ -331,9 +394,10 @@ struct RemoteView: View {
                 }
                 Text("Entradas").scaledFont(24, .bold).padding(.top, 6 * k).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 8 * k) {
-                    ForEach([("HDMI 1", "Hdmi1"), ("HDMI 2", "Hdmi2"), ("HDMI 3", "Hdmi3"), ("HDMI 4", "Hdmi4"), ("TV digital", "Tv")] as [(LocalizedStringResource, String)], id: \.1) { label, name in
-                        inputRow(label, name)
+                    ForEach(inputs, id: \.uri) { item in
+                        inputRow(item.name, TV.inputKey(from: item.uri)) { try await tv.selectInput(item) }
                     }
+                    inputRow(String(localized: "TV digital"), "Tv") { try await tv.press(["Tv"]) }
                 }
             }
         }
@@ -355,11 +419,11 @@ struct RemoteView: View {
         .minHeight(88)
     }
 
-    private func inputRow(_ label: LocalizedStringResource, _ name: String) -> some View {
+    private func inputRow(_ label: String, _ name: String, select: @escaping () async throws -> Void) -> some View {
         let selected = input == name
         return Button {
-            run("Entrada \(String(localized: label))") {
-                try await tv.press([name])
+            run("Entrada \(label)") {
+                try await select()
                 Task { try? await Task.sleep(for: .seconds(1.5)); await refreshInput() } // la TV tarda en cambiar
             }
             input = name
@@ -374,7 +438,7 @@ struct RemoteView: View {
                 }
                 .frame(width: 18 * k, height: 18 * k) // mismo ancho para que los textos queden alineados
                 .accessibilityHidden(true)
-                Text(label)
+                Text(verbatim: label)
                 Spacer()
                 if selected { Text("Activa").scaledFont(13, .semibold).foregroundStyle(Color.ink).accessibilityHidden(true) }
             }
@@ -413,20 +477,26 @@ struct RemoteView: View {
 
     private func send(_ label: LocalizedStringResource, _ names: [String], coalescing: Bool = false) {
         let audio = names.contains { ["VolumeUp", "VolumeDown", "Mute"].contains($0) }
+        let channel = names.contains { $0.hasPrefix("Channel") || $0.hasPrefix("Num") }
         run(label, coalescing: coalescing) {
             try await tv.press(names)
             if audio { volume = try? await tv.volume() }
+            if channel { Task { try? await Task.sleep(for: .seconds(2)); await refreshInput() } } // la TV tarda en cambiar
         }
     }
 
+    /// Entrada activa y texto de la cabecera; con una app en pantalla se queda la última entrada marcada.
     private func refreshInput() async {
-        if let current = await tv.currentInput() { input = current }
+        let playing = await tv.playing()
+        if let playing { input = playing.key }
+        nowPlaying = playing.map { p in inputs.first { TV.inputKey(from: $0.uri) == p.key }?.name ?? p.text } ?? ""
     }
 
     /// Al conectar y al volver a primer plano: volumen, encendido y entrada activa.
     private func refresh() async {
         volume = (try? await tv.volume()) ?? volume
         await tv.refreshPower()
+        if let list = await tv.inputs(), !list.isEmpty { inputs = list }
         await refreshInput()
     }
 
@@ -434,8 +504,15 @@ struct RemoteView: View {
         taps += 1
         queue.enqueue(coalescing: coalescing) {
             do {
-                try await action()
+                do {
+                    try await action()
+                } catch TV.Failure.http(0) where !tv.demo {
+                    guard await onLost() else { throw TV.Failure.http(0) }
+                    try await action() // misma tele en otra IP: se repite una vez
+                }
                 status = String(localized: "Enviado · \(String(localized: label))")
+            } catch TV.Failure.needsPin {
+                onPin()
             } catch {
                 status = String(localized: "Sin enviar · \(String(localized: label))")
                 toast = error.localizedDescription
@@ -697,7 +774,20 @@ struct SettingsView: View {
     var onBack: () -> Void
     @Environment(\.k) private var k
     @AppStorage("fab") private var fab = true
+    @AppStorage("haptics") private var haptics = true
+    @AppStorage("awake") private var awake = false
     @AppStorage("panelApps") private var raw = PanelApp.defaults
+
+    private func setting(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).scaledFont(15, .semibold)
+                Text(detail).scaledFont(13).foregroundStyle(Color.muted)
+            }
+        }
+        .padding(EdgeInsets(top: 12 * k, leading: 16 * k, bottom: 12 * k, trailing: 12 * k))
+        .modifier(Card())
+    }
 
     var body: some View {
         let apps = PanelApp.decode(raw)
@@ -711,14 +801,9 @@ struct SettingsView: View {
                     Text("Configuración").scaledFont(24, .bold).accessibilityAddTraits(.isHeader)
                 }
 
-                Toggle(isOn: $fab) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Botón flotante").scaledFont(15, .semibold)
-                        Text("Mostrar Apps sobre el mando").scaledFont(13).foregroundStyle(Color.muted)
-                    }
-                }
-                .padding(EdgeInsets(top: 12 * k, leading: 16 * k, bottom: 12 * k, trailing: 12 * k))
-                .modifier(Card())
+                setting("Botón flotante", "Mostrar Apps sobre el mando", isOn: $fab)
+                setting("Pantalla siempre encendida", "El móvil no se bloquea mientras usas el mando", isOn: $awake)
+                setting("Vibración", "Al pulsar las teclas", isOn: $haptics)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Apps del panel").scaledFont(17, .semibold).accessibilityAddTraits(.isHeader)

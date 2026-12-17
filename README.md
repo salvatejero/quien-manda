@@ -197,12 +197,16 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Volumen ± / silencio / canal ± / entrada | ✅ MVP |
 | Encender y apagar (`setPowerStatus`) | ✅ MVP |
 | Diseño de iPad (escalado ×1,6) | ✅ MVP |
-| Tele que cambia de IP: guarda el `id` de Bonjour y, si falla la conexión, la reencuentra, migra cookie y PSK y reintenta (#31) | 🟡 lógica probada en tests; sin probar con TV real |
-| Mantener pulsado repite volumen, canal y cruceta (`buttonRepeatBehavior`, sin apilar órdenes) (#33) | 🟡 lógica probada en tests; sin probar con TV real |
-| Teclado de texto: lo que escribes sustituye el campo abierto en la tele (`setTextForm` 1.0, texto plano; Intro = OK) (#34) | 🟡 interfaz probada en simulador; sin probar con TV real |
+| Tele que cambia de IP: guarda el `id` de Bonjour y, si falla la conexión, la reencuentra, migra cookie y PSK y reintenta (#31). Si Bonjour no la ve (caché mDNS con la IP vieja tras pasar de cable a wifi), barre la subred comparando `ssdp_udn` de `:8008/setup/eureka_info`; también desde el mando a mitad de sesión (#42) | ✅ probado con TV real (cable → wifi) |
+| Mantener pulsado repite volumen, canal y cruceta (`buttonRepeatBehavior`, sin apilar órdenes) (#33) | ✅ probado con TV real |
+| Configuración: pantalla siempre encendida (`isIdleTimerDisabled` mientras se ve el mando) y vibración de las teclas activable (#40) | ✅ probado en iPhone real |
+| Entradas reales con el nombre que les puso el usuario (`getCurrentExternalInputsStatus`); HDMI con su tecla IRCC, el resto (CEC…) con `setPlayContent`; HDMI 1-4 si la TV no da la lista (#38) | ✅ probado con TV real |
+| Barra de volumen (`setAudioVolume`): se abre tocando «Vol N», flota sobre el mando, al arrastrar envía sin apilar órdenes y al soltar el valor final (#39) | ✅ probado con TV real |
+| Estado en la cabecera: canal y programa (`getPlayingContentInfo`) o el nombre de la entrada; «Conectada» si hay una app; se refresca al conectar, al volver a primer plano y tras cambiar de canal o entrada (#41) | ✅ probado con TV real |
+| Teclado de texto: lo que escribes sustituye el campo abierto en la tele (`setTextForm` 1.0, texto plano; Intro = OK) (#34) | ✅ probado con TV real |
 | Teclado: si la TV contesta error 7 (Netflix, YouTube… dibujan su propio teclado; `setTextForm` solo escribe en el de Android), avisa con un mensaje claro (#36) | 🟡 causa confirmada con TV real (BRAVIA 4K UR3); mensaje y test en simulador |
-| Rediseño Liquid Glass con la marca (Papel / Sótano): `glassEffect` en iOS 26+, material + borde + sombra en iOS 17-18, color plano con «Reducir transparencia» (#32) | 🟡 capturas en simulador (iOS 26.5 y 17.5, claro y oscuro); sin probar en iPad ni en TV real |
-| Dynamic Type (hasta accesibilidad 2, textos y alturas que crecen, scroll si no cabe), repaso de VoiceOver (etiquetas, valores, VOL/CAN ajustables) y contraste WCAG del texto mudo (#35) | 🟡 capturas en simulador (iPhone Air y SE); sin probar con VoiceOver en un iPhone real |
+| Rediseño Liquid Glass con la marca (Papel / Sótano): `glassEffect` en iOS 26+, material + borde + sombra en iOS 17-18, color plano con «Reducir transparencia» (#32) | ✅ iPhone real con TV real; capturas en simulador (iOS 26.5 y 17.5) |
+| Dynamic Type (hasta accesibilidad 2, textos y alturas que crecen, scroll si no cabe), repaso de VoiceOver (etiquetas, valores, VOL/CAN ajustables) y contraste WCAG del texto mudo (#35) | ✅ VoiceOver probado en iPhone real |
 | Autodetección: Bonjour `_googlecast._tcp` + barrido de la subred /24 | ✅ probada con TV real (encontró "Tele") |
 | UI del arquetipo: páginas Mando/Números/Atajos, panel de Apps, Configuración, «Busca tu tele» y PIN, colores de la marca (claro/oscuro) | ✅ probada con TV real |
 | Panel de Apps con las apps instaladas en la TV (icono de la propia TV, ordenar arrastrando) | ✅ probado con TV real |
@@ -210,11 +214,12 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Modo demo sin TV (`-screen`, `-page`, `-sheet`, `-fail <código>`) | ✅ |
 | Errores en un toast que sube desde abajo, con texto claro en vez del código (401, 40005, sin red…) | ✅ simulador |
 | Identidad: icono (oscuro y tintado), splash y 27 iconos propios de `resources/quien-manda` | ✅ simulador |
-| Varias teles guardadas: «Mis teles» (icono ☰ en «Busca tu tele») para cambiar, renombrar u olvidar (borra IP, PSK y cookie del llavero) | ✅ simulador; falta probar con TV real |
+| Varias teles guardadas: «Mis teles» (icono ☰ en «Busca tu tele») para cambiar, renombrar u olvidar (borra IP, PSK y cookie del llavero) | ✅ probado con TV real |
 | Bug: tras un rato en segundo plano las teclas fallaban («La tele no responde» / «no admite esta orden»). Se reintenta una vez si la conexión keep-alive llega muerta (-1005); fallos de red en el log (`category:tv`) | ✅ probado con TV real |
-| Reconexión directa al mando con la cookie del PIN guardada en el llavero | 🧪 falta probar con TV real |
+| Reconexión directa al mando con la cookie del PIN guardada en el llavero; si caduca (también a media sesión) se renueva con `actRegister` sin PIN y se repite la orden, y si la tele pide PIN se abre su pantalla (#17) | ✅ probado con TV real |
 | Búsqueda por SSDP | ❌ descartada: necesita el entitlement de multicast y Bonjour + barrido ya lo cubren |
-| Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | 🟡 en pruebas con TV real antes de publicar |
+| Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | ✅ publicada en la App Store |
+| Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. Ficha y novedades en `tienda/` | 🟡 lista para enviar a revisión |
 | Resto de la hoja de ruta (1.1 y lo nuevo): WOL, entradas reales, barra de volumen, Siri y widgets, Apple Watch… | ⏳ [PLAN.md §7](PLAN.md) |
 | TouchPad, teclado de texto, háptica configurable | ⏳ fase 2 |
 | Historial, reconexión, Force Mode, onboarding | ⏳ fase 3 |

@@ -58,14 +58,7 @@ final class TV {
         // getRemoteControllerInfo responde sin autenticar; esto no, así que confirma que la TV aceptará las teclas.
         let info: [Any]
         do { info = try await call("system", "getSystemInformation") }
-        catch Failure.http(401), Failure.http(403) {
-            guard psk.isEmpty else { throw Failure.badPSK }
-            // Cookie caducada: se pide otra (la TV mostrará un PIN si ya no reconoce al cliente).
-            Keychain.save(nil, ip)
-            auth = nil
-            try await register(pin: nil)
-            info = try await call("system", "getSystemInformation")
-        }
+        catch let Failure.http(code) where (code == 401 || code == 403) && !psk.isEmpty { throw Failure.badPSK }
         model = (info.first as? [String: Any])?["model"] as? String ?? "BRAVIA"
         isOn = (try? await powerIsActive()) ?? true
         apps = nil
@@ -83,11 +76,13 @@ final class TV {
             return
         }
         guard let code = names.lazy.compactMap({ self.codes[$0] }).first else { throw Failure.unknownKey(names[0]) }
-        var request = request("ircc")
-        request.setValue("\"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"", forHTTPHeaderField: "SOAPACTION")
-        request.setValue("text/xml; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.soap(code).data(using: .utf8)
-        try await send(request)
+        try await renewing {
+            var request = request("ircc")
+            request.setValue("\"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"", forHTTPHeaderField: "SOAPACTION")
+            request.setValue("text/xml; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Self.soap(code).data(using: .utf8)
+            try await send(request)
+        }
     }
 
     /// IRCC no despierta la TV en standby; setPowerStatus sí.
@@ -104,17 +99,63 @@ final class TV {
         return volume
     }
 
+    /// Fija el volumen del altavoz de la TV (0…max).
+    func setVolume(_ level: Int) async throws {
+        if demo { return }
+        _ = try await call("audio", "setAudioVolume", params: [["target": "speaker", "volume": "\(level)"]])
+    }
+
     /// Re-lee el encendido (la TV pudo apagarse o encenderse con su mando mientras la app estaba en segundo plano).
     func refreshPower() async {
         if !demo { isOn = (try? await powerIsActive()) ?? isOn }
     }
 
-    /// Tecla de la entrada que está en pantalla ("Hdmi2", "Tv"), o "" si es una app; nil si no se pudo leer.
-    func currentInput() async -> String? {
-        if demo { return nil }
-        guard let info = try? await call("avContent", "getPlayingContentInfo"),
-              let uri = (info.first as? [String: Any])?["uri"] as? String else { return nil }
-        return Self.inputKey(from: uri)
+    /// Lo que está en pantalla: `key` como la da `inputKey` ("Hdmi2", "Tv", otra URI) y un texto para la cabecera.
+    struct Playing: Equatable { var key: String; var text: String }
+
+    /// nil si no se pudo leer (una app en pantalla da error 7; la pantalla apagada, 40005).
+    func playing() async -> Playing? {
+        if demo { return Playing(key: "Hdmi1", text: "HDMI 1") }
+        guard let info = (try? await call("avContent", "getPlayingContentInfo"))?.first as? [String: Any] else { return nil }
+        return Self.parsePlaying(info)
+    }
+
+    /// TV: "5 · La 1 · Telediario" (`dispNum`, `title`, `programTitle`); entrada externa: su `title`.
+    nonisolated static func parsePlaying(_ info: [String: Any]) -> Playing? {
+        guard let uri = info["uri"] as? String else { return nil }
+        let parts = uri.hasPrefix("tv:") ? [info["dispNum"], info["title"], info["programTitle"]] : [info["title"]]
+        let text = parts.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return Playing(key: inputKey(from: uri), text: text)
+    }
+
+    struct Input: Equatable {
+        let uri: String
+        let name: String
+        /// Si la TV no da su lista: HDMI 1 a 4.
+        static let fallback = (1...4).map { Input(uri: "extInput:hdmi?port=\($0)", name: "HDMI \($0)") }
+    }
+
+    /// Entradas externas de la TV con el nombre que les puso el usuario; nil si la TV no lo admite.
+    func inputs() async -> [Input]? {
+        if demo { return [Input(uri: "extInput:hdmi?port=1", name: "PlayStation"), Input(uri: "extInput:hdmi?port=2", name: "HDMI 2"),
+                          Input(uri: "extInput:cec?type=player&port=3&logicalAddr=4", name: "Blu-ray"), Input(uri: "extInput:hdmi?port=4", name: "Barra de sonido")] }
+        return (try? await call("avContent", "getCurrentExternalInputsStatus")).map(Self.parseInputs)
+    }
+
+    /// HDMI con su tecla IRCC (probada con TV real); el resto (CEC, componentes…) con `setPlayContent`.
+    func selectInput(_ input: Input) async throws {
+        if demo { return }
+        if let port = Self.hdmiPort(from: input.uri), has(["Hdmi\(port)"]) { return try await press(["Hdmi\(port)"]) }
+        _ = try await call("avContent", "setPlayContent", params: [["uri": input.uri]])
+    }
+
+    /// result = [[{uri, title, label, connection, icon}]]; `label` es el nombre que puso el usuario y puede venir vacío.
+    nonisolated static func parseInputs(_ result: [Any]) -> [Input] {
+        (result.first as? [[String: Any]] ?? []).compactMap { item in
+            guard let uri = item["uri"] as? String else { return nil }
+            let label = (item["label"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            return Input(uri: uri, name: label.isEmpty ? item["title"] as? String ?? uri : label)
+        }
     }
 
     /// Escribe en el campo de texto abierto en la TV (sustituye su contenido). `setTextForm` 1.0, texto plano.
@@ -176,7 +217,20 @@ final class TV {
     }
 
     private func call(_ service: String, _ method: String, params: [Any] = []) async throws -> [Any] {
-        try await rpc(service, method, params: params).result
+        try await renewing { try await rpc(service, method, params: params).result }
+    }
+
+    /// La cookie del PIN caduca (unos 14 días) o la TV la olvida: con 401/403 se pide otra con `actRegister`
+    /// (sin PIN si la TV aún reconoce al cliente) y se repite una vez. Si la TV pide PIN, sale `needsPin`.
+    private func renewing<T>(_ operation: () async throws -> T) async throws -> T {
+        do { return try await operation() }
+        catch let Failure.http(code) where (code == 401 || code == 403) && psk.isEmpty && auth != nil {
+            log.notice("cookie rechazada (\(code)), se renueva")
+            Keychain.save(nil, ip)
+            auth = nil
+            try await register(pin: nil)
+            return try await operation()
+        }
     }
 
     private func rpc(_ service: String, _ method: String, params: [Any] = [], headers: [String: String] = [:]) async throws -> (result: [Any], response: HTTPURLResponse) {
@@ -269,7 +323,8 @@ final class TV {
 
     nonisolated static func inputKey(from uri: String) -> String {
         if let port = hdmiPort(from: uri) { return "Hdmi\(port)" }
-        return uri.hasPrefix("tv:") ? "Tv" : ""
+        if uri.hasPrefix("tv:") { return "Tv" }
+        return uri.hasPrefix("extInput:") ? uri : "" // CEC, componentes…: su URI; una app: ""
     }
 
     /// result = [[{title, uri, icon}]]
