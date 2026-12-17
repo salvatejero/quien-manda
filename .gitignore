@@ -25,9 +25,10 @@ GoogleService-Info.plist
 
 .DS_Store
 
-# Imágenes de la App Store y documentos de diseño: solo en local (la ficha, en tienda/)
+# Ficha e imágenes de la App Store y documentos de diseño: solo en local
 /resources/quien-manda/appstore/
 /resources/quien-manda/docs/
+/tienda/
 
 # Equipo de firma local
 /Config/Signing.local.xcconfig
