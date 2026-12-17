@@ -2210,6 +2210,46 @@
         }
       }
     },
+    "La tele se está encendiendo o apagando. Prueba en unos segundos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tele se está encendiendo o apagando. Prueba en unos segundos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The TV is turning on or off. Try again in a few seconds."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A TV está a ligar ou a desligar. Tenta daqui a uns segundos."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tele s'està encenent o apagant. Torna-ho a provar d'aquí a uns segons."
+          }
+        },
+        "gl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tele estase acendendo ou apagando. Proba en uns segundos."
+          }
+        },
+        "eu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telebista pizten edo itzaltzen ari da. Saiatu berriro segundo batzuk barru."
+          }
+        }
+      }
+    },
     "La TV no acepta esa Pre-Shared Key. Déjala vacía para usar el PIN." : {
       "localizations" : {
         "es" : {

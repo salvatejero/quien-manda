@@ -219,6 +219,7 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Reconexión directa al mando con la cookie del PIN guardada en el llavero; si caduca (también a media sesión) se renueva con `actRegister` sin PIN y se repite la orden, y si la tele pide PIN se abre su pantalla (#17) | ✅ probado con TV real |
 | Búsqueda por SSDP | ❌ descartada: necesita el entitlement de multicast y Bonjour + barrido ya lo cubren |
 | Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | ✅ publicada en la App Store |
+| Mensaje propio si la tele sigue dando 404 tras el reintento (API caída unos 30 s al encender o apagar), en vez de «no admite esta orden» (#43) | 🟡 lógica probada en tests |
 | Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. Ficha y novedades en `tienda/` | 🟡 lista para enviar a revisión |
 | Resto de la hoja de ruta (1.1 y lo nuevo): WOL, entradas reales, barra de volumen, Siri y widgets, Apple Watch… | ⏳ [PLAN.md §7](PLAN.md) |
 | TouchPad, teclado de texto, háptica configurable | ⏳ fase 2 |
