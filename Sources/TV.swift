@@ -28,7 +28,9 @@ final class TV {
             switch code {
             case 0: String(localized: "La tele no responde. ¿Está encendida y en la misma wifi?")
             case 401, 403: String(localized: "La tele no te deja controlarla. Vuelve a vincularla con el PIN.")
-            case 404, 501, 12, 14, 15: String(localized: "Tu tele no admite esta orden.")
+            case 501, 12, 14, 15: String(localized: "Tu tele no admite esta orden.")
+            // 404 tras el reintento: la API se cae unos 30 s al encender o apagar la tele.
+            case 404: String(localized: "La tele se está encendiendo o apagando. Prueba en unos segundos.")
             case 2, 503, 40000: String(localized: "La tele está ocupada. Prueba otra vez en un momento.")
             case 3, 5, 7: String(localized: "La tele no puede hacer eso ahora mismo.")
             case 40005: String(localized: "La pantalla de la tele está apagada. Enciéndela y vuelve a probar.")

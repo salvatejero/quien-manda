@@ -13,6 +13,7 @@ final class TVTests: XCTestCase {
     func testErrorCodesInPlainWords() {
         XCTAssertEqual(TV.Failure.http(40005).errorDescription, "La pantalla de la tele está apagada. Enciéndela y vuelve a probar.")
         XCTAssertFalse(TV.Failure.http(403).errorDescription!.contains("403"))
+        XCTAssertNotEqual(TV.Failure.http(404).errorDescription, TV.Failure.http(12).errorDescription) // 404 = API caída, no orden sin soporte
         XCTAssertTrue(TV.Failure.http(41234).errorDescription!.contains("41234"))
     }
 
