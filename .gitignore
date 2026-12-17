@@ -25,7 +25,7 @@ GoogleService-Info.plist
 
 .DS_Store
 
-# Material de la ficha del App Store: solo en local
+# Imágenes de la App Store y documentos de diseño: solo en local (la ficha, en tienda/)
 /resources/quien-manda/appstore/
 /resources/quien-manda/docs/
 
