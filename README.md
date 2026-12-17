@@ -9,7 +9,7 @@
 Sin anuncios, sin rastreo y sin funciones de pago. Para TVs Sony BRAVIA con Android TV o Google TV (2016 en adelante).
 
 [🌐 Web](https://salvatejerosoftwarecompany.es/quienmanda) ·
-[📲 App Store (próximamente)](https://salvatejerosoftwarecompany.es/quienmanda) ·
+[📲 App Store](https://apps.apple.com/es/app/qui%C3%A9n-manda-mando-para-tv/id6825953895) ·
 [🗺️ Plan](PLAN.md) ·
 [🤝 Contribuir](CONTRIBUTING.md)
 
@@ -143,7 +143,7 @@ con una persona que decide y revisa, y varios modelos que programan según lo di
 
 ### Método
 
-- **Plan antes que código.** [`PLAN.md`](PLAN.md) fija qué se hace, en qué fase y con qué modelo,
+- **Plan antes que código.** [`PLAN.md`](PLAN.md) fija qué se hace y por qué,
   y [`CLAUDE.md`](CLAUDE.md) recoge las reglas que todos los agentes siguen: SwiftUI, sin
   dependencias, sin "Sony" en el nombre visible y textos siempre en el catálogo de idiomas.
 - **Lo más simple que funcione.** Cuatro ficheros, sin capas ni abstracciones de más. Cada
@@ -221,19 +221,13 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | ✅ publicada en la App Store |
 | Mensaje propio si la tele sigue dando 404 tras el reintento (API caída unos 30 s al encender o apagar), en vez de «no admite esta orden» (#43) | 🟡 lógica probada en tests |
 | Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. Ficha y novedades en `tienda/` | 🟡 lista para enviar a revisión |
-| Resto de la hoja de ruta (1.1 y lo nuevo): WOL, entradas reales, barra de volumen, Siri y widgets, Apple Watch… | ⏳ [PLAN.md §7](PLAN.md) |
-| TouchPad, teclado de texto, háptica configurable | ⏳ fase 2 |
-| Historial, reconexión, Force Mode, onboarding | ⏳ fase 3 |
-| Function Keys, Shortcuts de apps, estado de la TV | ⏳ fase 4 |
-| Siri / App Intents, widgets, Centro de Control | ⏳ fase 6 |
-| Apple Watch | ⏳ fase 7 |
+| Pendiente: Wake-on-LAN, todas las teclas en rejilla, TouchPad, Siri / widgets / Centro de Control, Apple Watch, temas, Force Mode y onboarding | ⏳ [PLAN.md §4](PLAN.md#4-hoja-de-ruta) |
 | Modo oscuro (sigue al sistema) | ✅ |
 | "Invítame a un café": 3 consumibles StoreKit 2 en Configuración (`Tests/Cafe.storekit` para probar en local) | ✅ simulador; faltan los productos en App Store Connect |
-| Temas | ⏳ fase 8 |
 | Idiomas | ✅ es, en, pt, ca, gl, eu (String Catalog) |
 | README para GitHub: capturas, enlaces a la web, arquitectura, método de desarrollo y tokens | ✅ |
 
-El plan completo está en [PLAN.md](PLAN.md).
+Lo pendiente, con su porqué, está en [PLAN.md](PLAN.md).
 
 ---
 
