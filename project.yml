@@ -22,8 +22,8 @@ targets:
       properties:
         CFBundleDisplayName: "Quién Manda"
         CFBundleDevelopmentRegion: en # idioma de reserva si el del usuario no está traducido
-        CFBundleShortVersionString: "2.0"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "2.1"
+        CFBundleVersion: "5"
         UILaunchScreen:
           UIColorName: Fondo
           UIImageName: Splash
