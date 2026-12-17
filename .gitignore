@@ -25,9 +25,9 @@ GoogleService-Info.plist
 
 .DS_Store
 
-# Material de la ficha del App Store: solo en local
-/resources/quien-manda/appstore/
-/resources/quien-manda/docs/
+# Diseño y ficha del App Store: solo en local
+/resources/
+/tienda/
 
 # Equipo de firma local
 /Config/Signing.local.xcconfig
