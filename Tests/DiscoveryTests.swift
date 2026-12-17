@@ -24,4 +24,12 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertNil(Discovery.modelName(Data(other.utf8)))
         XCTAssertNil(Discovery.modelName(Data("<html>".utf8)))
     }
+
+    /// El `ssdp_udn` de eureka_info se compara con el `id` de Bonjour: sin guiones y en minúsculas.
+    func testUDNMatchesBonjourID() {
+        let eureka = #"{"name":"Tele","ssdp_udn":"1AA926D0-9fde-39d0-130e-79b4f4b8b7a9"}"#
+        XCTAssertEqual(Discovery.udn(Data(eureka.utf8)), "1aa926d09fde39d0130e79b4f4b8b7a9")
+        XCTAssertNil(Discovery.udn(Data(#"{"name":"Tele"}"#.utf8)))
+        XCTAssertNil(Discovery.udn(Data("<html>".utf8)))
+    }
 }

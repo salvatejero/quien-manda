@@ -7,6 +7,8 @@ struct RemoteView: View {
     var onDevices: () -> Void
     /// La cookie del PIN caducó y la TV ya no reconoce el mando: hay que pedir el PIN otra vez.
     var onPin: () -> Void = {}
+    /// La tele no responde: la busca por si ha cambiado de IP. `true` si la encontró (y `tv.ip` ya es la nueva).
+    var onLost: () async -> Bool = { false }
     @Environment(\.k) private var k
     @Environment(\.wide) private var wide
     @Environment(\.dynamicTypeSize) private var type
@@ -502,7 +504,12 @@ struct RemoteView: View {
         taps += 1
         queue.enqueue(coalescing: coalescing) {
             do {
-                try await action()
+                do {
+                    try await action()
+                } catch TV.Failure.http(0) where !tv.demo {
+                    guard await onLost() else { throw TV.Failure.http(0) }
+                    try await action() // misma tele en otra IP: se repite una vez
+                }
                 status = String(localized: "Enviado · \(String(localized: label))")
             } catch TV.Failure.needsPin {
                 onPin()
