@@ -68,6 +68,28 @@ final class Discovery {
 
     // MARK: - Red
 
+    /// Busca en la subred la tele con ese castID sin Bonjour: tras pasar de cable a wifi, iOS sigue
+    /// resolviendo el servicio a la IP vieja (caché mDNS). El puerto Cast (8008) da `ssdp_udn` sin auth.
+    nonisolated static func sweep(castID: String, notAt old: String) async -> String? {
+        guard let (ip, mask) = localIPv4() else { return nil }
+        return await withTaskGroup(of: String?.self) { group in
+            for host in hosts(ip: ip, mask: mask) where format(host) != old {
+                let candidate = format(host)
+                group.addTask {
+                    var request = URLRequest(url: URL(string: "http://\(candidate):8008/setup/eureka_info?params=ssdp_udn")!, timeoutInterval: 2)
+                    request.httpShouldHandleCookies = false
+                    guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
+                    return udn(data) == castID ? candidate : nil
+                }
+            }
+            for await found in group where found != nil {
+                group.cancelAll()
+                return found
+            }
+            return nil
+        }
+    }
+
     nonisolated private static func probe(_ ip: String) async -> String? {
         var request = URLRequest(url: URL(string: "http://\(ip)/sony/system")!, timeoutInterval: 2)
         request.httpMethod = "POST"
@@ -133,6 +155,12 @@ final class Discovery {
 
     nonisolated static func format(_ ip: UInt32) -> String {
         [24, 16, 8, 0].map { String((ip >> $0) & 0xFF) }.joined(separator: ".")
+    }
+
+    /// `ssdp_udn` de eureka_info ("1aa926d0-9fde-…") en el formato del `id` de Bonjour ("1aa926d09fde…").
+    nonisolated static func udn(_ data: Data) -> String? {
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (json?["ssdp_udn"] as? String)?.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
     /// `result = [{productCategory:"tv", modelName:"KD-55XF9005", ...}]`. Solo cuenta si es una TV.
