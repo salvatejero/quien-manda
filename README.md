@@ -220,7 +220,7 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Búsqueda por SSDP | ❌ descartada: necesita el entitlement de multicast y Bonjour + barrido ya lo cubren |
 | Versión 2.0: iOS 17+, Liquid Glass, arreglos de la 1.0.1, mantener pulsado, teclado de texto y accesibilidad (las filas de arriba) | ✅ publicada en la App Store |
 | Mensaje propio si la tele sigue dando 404 tras el reintento (API caída unos 30 s al encender o apagar), en vez de «no admite esta orden» (#43) | 🟡 lógica probada en tests |
-| Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. | 🟡 lista para enviar a revisión |
+| Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. | 🟡 enviada a revisión el 17/12/2026 |
 | Pendiente: Wake-on-LAN, todas las teclas en rejilla, TouchPad, Siri / widgets / Centro de Control, Apple Watch, temas, Force Mode y onboarding | ⏳ [PLAN.md §4](PLAN.md#4-hoja-de-ruta) |
 | Modo oscuro (sigue al sistema) | ✅ |
 | "Invítame a un café": 3 consumibles StoreKit 2 en Configuración (`Tests/Cafe.storekit` para probar en local) | ✅ simulador; faltan los productos en App Store Connect |
