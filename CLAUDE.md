@@ -51,7 +51,9 @@ endpoints, la autenticación, los formatos y las trampas conocidas.
   `git flow feature finish`: la versión instalada (git-flow 0.4.1) hace fast-forward
   si la rama tiene un solo commit. Se cierra con
   `git checkout develop && git merge --no-ff feature/<nombre> && git branch -d feature/<nombre>`. Los bugs urgentes van en `hotfix/*`
-  y las versiones en `release/x.y.z`, con tag en `main`. Nunca se commitea
+  y las versiones en `release/x.y.z`. Para cerrarlas: `merge --no-ff` a `main`, tag en `main` y
+  después `git checkout develop && git merge --no-ff main` (`main`, no la rama `release/*` o
+  `hotfix/*`), para que `develop` no quede «por detrás» de `main` con sus commits de merge. Nunca se commitea
   directamente en `main` ni en `develop`.
 - **El repo es público.** Nunca se commitean secretos, `.env`, certificados ni
   perfiles (ya están en `.gitignore`). El `DEVELOPMENT_TEAM` va en un xcconfig local
