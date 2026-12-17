@@ -27,25 +27,6 @@ Sin anuncios, sin rastreo y sin funciones de pago. Para TVs Sony BRAVIA con Andr
 
 ## Así funciona
 
-<table>
-  <tr>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-6-busca.png" width="200"><br><b>1. Busca tu tele</b><br><sub>La encuentra sola en tu wifi</sub></td>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-7-pin.png" width="200"><br><b>2. Vincúlala</b><br><sub>Con el PIN que sale en la TV</sub></td>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-1-mando.png" width="200"><br><b>3. Manda</b><br><sub>Cruceta, volumen, canales y encendido</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-2-numeros.png" width="200"><br><b>Números</b><br><sub>Cada tecla va directa a la tele</sub></td>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-3-atajos.png" width="200"><br><b>Atajos</b><br><sub>Entradas HDMI, opciones, ajustes…</sub></td>
-    <td align="center"><img src="resources/quien-manda/capturas/iphone-4-apps.png" width="200"><br><b>Apps</b><br><sub>Las que tiene tu TV, en tu orden</sub></td>
-  </tr>
-</table>
-
-<div align="center">
-  <img src="resources/quien-manda/capturas/ipad-1-mando.png" width="300" alt="Quién Manda en iPad">
-  <img src="resources/quien-manda/capturas/duo-plegado-1-mando.png" width="230" alt="Quién Manda en pantalla plegable">
-  <br><sub>La misma app en iPad y en pantallas anchas, escalada y a dos columnas.</sub>
-</div>
-
 ### Lo que tienes gratis (y en otras apps se paga)
 
 - 🔎 **Autodetección** de la tele por Bonjour y barrido de la red, o IP a mano.
@@ -152,7 +133,7 @@ con una persona que decide y revisa, y varios modelos que programan según lo di
 - **Git flow.** `main` para las versiones y `develop` para integrar. Cada trabajo va en
   `feature/*`, que se cierra con `merge --no-ff`.
 - **Diseño primero.** El prototipo, el icono, la iconografía y la marca se diseñaron antes de
-  programar, y están en [`resources/quien-manda`](resources/quien-manda).
+  programar.
 
 ### Modelos, agentes y skills
 
@@ -213,7 +194,7 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Dos columnas en pantalla ancha (iPhone Duo abierto, iPad horizontal) | ✅ simulador |
 | Modo demo sin TV (`-screen`, `-page`, `-sheet`, `-fail <código>`) | ✅ |
 | Errores en un toast que sube desde abajo, con texto claro en vez del código (401, 40005, sin red…) | ✅ simulador |
-| Identidad: icono (oscuro y tintado), splash y 27 iconos propios de `resources/quien-manda` | ✅ simulador |
+| Identidad: icono (oscuro y tintado), splash y 27 iconos propios | ✅ simulador |
 | Varias teles guardadas: «Mis teles» (icono ☰ en «Busca tu tele») para cambiar, renombrar u olvidar (borra IP, PSK y cookie del llavero) | ✅ probado con TV real |
 | Bug: tras un rato en segundo plano las teclas fallaban («La tele no responde» / «no admite esta orden»). Se reintenta una vez si la conexión keep-alive llega muerta (-1005); fallos de red en el log (`category:tv`) | ✅ probado con TV real |
 | Reconexión directa al mando con la cookie del PIN guardada en el llavero; si caduca (también a media sesión) se renueva con `actRegister` sin PIN y se repite la orden, y si la tele pide PIN se abre su pantalla (#17) | ✅ probado con TV real |
@@ -243,7 +224,7 @@ modificarlo y redistribuirlo, siempre que lo que distribuyas lleve también la G
 y su código fuente.
 
 **La marca queda fuera de la licencia.** El nombre «Quién Manda», el icono, el splash y
-todo lo que hay en `resources/quien-manda` y en `Sources/Assets.xcassets` son
+todo lo que hay en `Sources/Assets.xcassets` son
 © Salva Tejero Software Company, con todos los derechos reservados. Si publicas una
 versión propia, tiene que llevar otro nombre y otro icono.
 
