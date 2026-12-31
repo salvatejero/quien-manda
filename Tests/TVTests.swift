@@ -145,6 +145,12 @@ final class TVTests: XCTestCase {
         XCTAssertTrue(products.allSatisfy { $0.type == .consumable })
     }
 
+    /// Los trece idiomas del catálogo llegan al bundle (#46): si uno se cae del proyecto, la app sale en inglés sin avisar.
+    func testIdiomas() {
+        let esperados: Set = ["es", "en", "pt", "ca", "gl", "eu", "fr", "de", "it", "es-419", "en-GB", "pt-BR", "fr-CA"]
+        XCTAssertEqual(esperados.subtracting(Bundle.main.localizations), [])
+    }
+
     /// Un icono descargado una vez sale del disco aunque la TV ya no esté (ni la memoria).
     @MainActor
     func testIconDiskCache() async throws {

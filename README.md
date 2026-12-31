@@ -33,7 +33,7 @@ Sin anuncios, sin rastreo y sin funciones de pago. Para TVs Sony BRAVIA con Andr
 - 🔐 **PIN o Pre-Shared Key**, y reconexión directa al abrir la app.
 - 📺 **Varias teles guardadas**: cambia, renombra u olvida cada una.
 - 🧩 **Panel de apps** con los iconos de tu propia TV, ordenable arrastrando.
-- 🌗 **Modo claro y oscuro**, y seis idiomas: español, inglés, portugués, catalán, gallego y euskera.
+- 🌗 **Modo claro y oscuro**, y nueve idiomas: español, inglés, portugués, catalán, gallego, euskera, francés, alemán e italiano, con variantes para Latinoamérica, Reino Unido, Brasil y Canadá.
 - ☕ **«Invítame a un café»** opcional, que no desbloquea nada.
 
 Más detalle y novedades en la [web de Quién Manda](https://salvatejerosoftwarecompany.es/quienmanda).
@@ -207,6 +207,7 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | "Invítame a un café": 3 consumibles StoreKit 2 (`Tests/Cafe.storekit` para probar en local). Banda «Invítame a un café» en Atajos, entre la rejilla y «Entradas», que abre una hoja con los tres; y la sección arriba en Configuración, encima de «Apps del panel» (#44) | ✅ simulador, también con los productos del sandbox de la App Store; falta probar una compra en el iPhone real |
 | Bug: los cafés se quedaban cargando sin fin si la App Store no respondía. Ahora se cargan una vez (y al volver a primer plano) y, si no hay productos, no se enseña ni la banda ni la sección (#45) | 🟡 probado en simulador con la tienda respondiendo; sin respuesta de la tienda no se ha podido reproducir |
 | Idiomas | ✅ es, en, pt, ca, gl, eu (String Catalog) |
+| Más idiomas: francés, alemán e italiano, y las variantes es-419, en-GB, pt-BR y fr-CA (#46). `testIdiomas` comprueba que los trece llegan al bundle | 🟡 traducción automática revisada; vistos en el simulador de, fr, it y pt-BR (las tres páginas del mando y Configuración); falta que los lea un nativo |
 | README para GitHub: capturas, enlaces a la web, arquitectura, método de desarrollo y tokens | ✅ |
 
 Lo pendiente, con su porqué, está en [PLAN.md](PLAN.md).

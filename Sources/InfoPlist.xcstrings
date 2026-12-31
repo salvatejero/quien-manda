@@ -64,6 +64,48 @@
             "state" : "translated",
             "value" : "Para encontrar e controlar a tua TV na rede Wi-Fi."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour trouver et contrôler votre télé sur le réseau Wi-Fi."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um deinen Fernseher im WLAN zu finden und zu steuern."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per trovare e controllare la TV sulla rete Wi‑Fi."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para encontrar y controlar tu TV en la red Wi-Fi."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To find and control your TV on the Wi-Fi network."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para encontrar e controlar sua TV na rede Wi-Fi."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour trouver et contrôler votre télé sur le réseau Wi-Fi."
+          }
         }
       }
     }
