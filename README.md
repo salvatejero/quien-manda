@@ -108,7 +108,7 @@ xcodebuild test -project QuienManda.xcodeproj -scheme QuienManda \
 ```
 
 **Sin tele a mano** hay un modo demo: lanza la app con `-screen remote|pin|discover`. En
-`remote` se puede añadir `-page 0…2`, `-sheet apps|settings` o `-fail <código>` para ver un error,
+`remote` se puede añadir `-page 0…2`, `-sheet apps|settings|coffee` o `-fail <código>` para ver un error,
 y en `discover`, `-sheet tvs`.
 
 **En la tele**, activa **Ajustes → Red → Red doméstica → Control IP → Autenticación** con
@@ -204,7 +204,8 @@ No están incluidas las sesiones de diseño en claude.ai (el prototipo, el icono
 | Versión 2.1: barra de volumen, qué hay en la tele, entradas con nombre, pantalla encendida y vibración, cookie que se renueva y reencuentro tras cambio de IP. | 🟡 enviada a revisión el 17/12/2026 |
 | Pendiente: Wake-on-LAN, todas las teclas en rejilla, TouchPad, Siri / widgets / Centro de Control, Apple Watch, temas, Force Mode y onboarding | ⏳ [PLAN.md §4](PLAN.md#4-hoja-de-ruta) |
 | Modo oscuro (sigue al sistema) | ✅ |
-| "Invítame a un café": 3 consumibles StoreKit 2 en Configuración (`Tests/Cafe.storekit` para probar en local) | ✅ simulador; faltan los productos en App Store Connect |
+| "Invítame a un café": 3 consumibles StoreKit 2 (`Tests/Cafe.storekit` para probar en local). Banda «Invítame a un café» en Atajos, entre la rejilla y «Entradas», que abre una hoja con los tres; y la sección arriba en Configuración, encima de «Apps del panel» (#44) | ✅ simulador, también con los productos del sandbox de la App Store; falta probar una compra en el iPhone real |
+| Bug: los cafés se quedaban cargando sin fin si la App Store no respondía. Ahora se cargan una vez (y al volver a primer plano) y, si no hay productos, no se enseña ni la banda ni la sección (#45) | 🟡 probado en simulador con la tienda respondiendo; sin respuesta de la tienda no se ha podido reproducir |
 | Idiomas | ✅ es, en, pt, ca, gl, eu (String Catalog) |
 | README para GitHub: capturas, enlaces a la web, arquitectura, método de desarrollo y tokens | ✅ |
 

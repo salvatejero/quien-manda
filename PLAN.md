@@ -69,7 +69,7 @@ menos y nada de rastreo. La ficha de privacidad queda en "Datos no recopilados".
 Hacerlo con **StoreKit 2 y 3 productos consumibles** (café, café con bollo y
 desayuno), sin desbloquear nada. Apple exige IAP para las propinas digitales dentro
 de la app (guía 3.1.1). Con el Small Business Program, Apple se queda el 15 %.
-Va en Ajustes y en "Acerca de", sin popups. Un enlace externo (Ko-fi o Buy Me a
+Va en una banda de Atajos y arriba en Configuración, sin popups (#44). Un enlace externo (Ko-fi o Buy Me a
 Coffee) solo se puede usar en el escaparate de EE. UU., así que no compensa al principio.
 
 ## 4. Hoja de ruta
