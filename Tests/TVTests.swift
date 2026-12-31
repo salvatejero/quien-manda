@@ -133,15 +133,15 @@ final class TVTests: XCTestCase {
         defaults.removePersistentDomain(forName: "test-psk")
     }
 
-    /// Los tres cafés existen en la configuración local y son consumibles (se pueden repetir).
+    /// Los tres cafés existen en la configuración local, salen en el orden de `Coffee.ids` y son consumibles (se pueden repetir).
     /// La compra no se prueba aquí: `purchase()` necesita una escena en primer plano y desde xcodebuild se queda colgado (#1).
     /// Se prueba a mano en Xcode con `Tests/Cafe.storekit`.
     @MainActor
     func testCoffeeProducts() async throws {
         let session = try SKTestSession(configurationFileNamed: "Cafe")
         session.disableDialogs = true
-        let products = try await Product.products(for: Coffee.ids)
-        XCTAssertEqual(Set(products.map(\.id)), Set(Coffee.ids))
+        let products = await Coffee.products()
+        XCTAssertEqual(products.map(\.id), Coffee.ids)
         XCTAssertTrue(products.allSatisfy { $0.type == .consumable })
     }
 

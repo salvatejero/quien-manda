@@ -29,6 +29,8 @@ struct RemoteView: View {
     @State private var showApps = UserDefaults.standard.string(forKey: "sheet") == "apps"
     @State private var showSettings = UserDefaults.standard.string(forKey: "sheet") == "settings"
     @State private var showKeyboard = UserDefaults.standard.string(forKey: "sheet") == "keyboard"
+    @State private var showCoffee = UserDefaults.standard.string(forKey: "sheet") == "coffee"
+    @State private var coffees: [Product] = []
     @State private var taps = 0
     @State private var queue = CommandQueue()
     @Environment(\.scenePhase) private var scenePhase
@@ -83,6 +85,8 @@ struct RemoteView: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .toast($toast)
         .task { await refresh() }
+        // Al abrir y al volver a primer plano, mientras la tienda no haya contestado.
+        .task(id: scenePhase) { if coffees.isEmpty { coffees = await Coffee.products() } }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
         .sheet(isPresented: $showApps) {
             AppsSheet(tv: tv, onOpen: { app in run("Abrir \(app)") { try await tv.openApp(app) }; showApps = false },
@@ -101,8 +105,19 @@ struct RemoteView: View {
                 .presentationDetents([.height(230 * k * max(1, ts)), .large])
                 .glassSheet()
         }
+        .sheet(isPresented: $showCoffee) {
+            CoffeeSection(products: coffees) { showCoffee = false }
+                .scrollIfNeeded()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(EdgeInsets(top: 16 * k, leading: 20 * k, bottom: 28 * k, trailing: 20 * k))
+                .foregroundStyle(Color.ink)
+                .environment(\.k, k)
+                .capTypeSize()
+                .presentationDetents([.medium, .large])
+                .glassSheet()
+        }
         .fullScreenCover(isPresented: $showSettings) {
-            SettingsView(tv: tv) { showSettings = false }
+            SettingsView(tv: tv, coffees: coffees) { showSettings = false }
                 .environment(\.k, k)
                 .capTypeSize()
         }
@@ -391,6 +406,17 @@ struct RemoteView: View {
                     tile("Web", "web") { send("Web", ["WebBrowser", "Internet"]) }.disabled(!tv.has(["WebBrowser", "Internet"]))
                     tile("Ajustes", "ajustes") { showSettings = true }
                     tile("Ayuda", "ayuda") { send("Ayuda", ["Help"]) }.disabled(!tv.has(["Help"]))
+                }
+                if !coffees.isEmpty {
+                    Button { showCoffee = true } label: {
+                        HStack(spacing: 12 * k) {
+                            Icon("cafe")
+                            Text("Invítame a un café").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 14 * k)
+                    }
+                    .buttonStyle(KeyStyle())
+                    .minHeight(56)
                 }
                 Text("Entradas").scaledFont(24, .bold).padding(.top, 6 * k).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 8 * k) {
@@ -771,6 +797,7 @@ struct AppsSheet: View {
 
 struct SettingsView: View {
     let tv: TV
+    let coffees: [Product]
     var onBack: () -> Void
     @Environment(\.k) private var k
     @AppStorage("fab") private var fab = true
@@ -805,6 +832,8 @@ struct SettingsView: View {
                 setting("Pantalla siempre encendida", "El móvil no se bloquea mientras usas el mando", isOn: $awake)
                 setting("Vibración", "Al pulsar las teclas", isOn: $haptics)
 
+                if !coffees.isEmpty { CoffeeSection(products: coffees).padding(.top, 8 * k) }
+
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Apps del panel").scaledFont(17, .semibold).accessibilityAddTraits(.isHeader)
                     Text("Activa las que quieras y arrástralas para ordenarlas.").scaledFont(13).foregroundStyle(Color.muted)
@@ -837,12 +866,6 @@ struct SettingsView: View {
                 list.move(fromOffsets: from, toOffset: to)
                 raw = PanelApp.encode(list)
             }
-
-            CoffeeSection()
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 24 * k, leading: 20 * k, bottom: 24 * k, trailing: 20 * k))
-                .moveDisabled(true)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -863,6 +886,12 @@ struct SettingsView: View {
 enum Coffee {
     static let ids = ["cafe", "cafebollo", "desayuno"].map { "es.julia.angela.app.quienmanda." + $0 }
 
+    /// Los cafés en el orden de `ids`. Vacío si la tienda no responde: entonces no se enseña ni la banda de Atajos ni la sección (#45).
+    static func products() async -> [Product] {
+        let found = (try? await Product.products(for: ids)) ?? []
+        return ids.compactMap { id in found.first { $0.id == id } }
+    }
+
     /// Termina las compras que lleguen fuera de la vista (Ask to Buy, otra sesión…); si no, se repetirían.
     static func finishPending() async {
         for await update in Transaction.updates {
@@ -872,19 +901,33 @@ enum Coffee {
 }
 
 struct CoffeeSection: View {
+    let products: [Product]
+    /// En la hoja de Atajos: título grande y botón de cerrar, como las demás hojas.
+    var onClose: (() -> Void)?
     @Environment(\.k) private var k
     @State private var thanks = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12 * k) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Invítame a un café").scaledFont(17, .semibold).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 4 * k) {
+                    Text("Invítame a un café")
+                        .scaledFont(onClose == nil ? 17 : 24, onClose == nil ? .semibold : .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    if let onClose {
+                        Button(action: onClose) { Icon("cerrar", size: 28) }
+                            .buttonStyle(KeyStyle(radius: 28))
+                            .frame(width: 56 * k, height: 56 * k)
+                            .accessibilityLabel("Cerrar")
+                    }
+                }
                 Text("Quién Manda es gratis y lo seguirá siendo. Si te ahorra levantarte del sofá, puedes invitarme a algo. No desbloquea nada.")
                     .scaledFont(13)
                     .foregroundStyle(Color.muted)
             }
-            ForEach(Coffee.ids, id: \.self) { id in
-                ProductView(id: id)
+            ForEach(products) { product in
+                ProductView(product)
                     .productViewStyle(CoffeeStyle(k: k))
                     .padding(EdgeInsets(top: 10 * k, leading: 16 * k, bottom: 10 * k, trailing: 12 * k))
                     .modifier(Card())
@@ -919,8 +962,6 @@ struct CoffeeStyle: ProductViewStyle {
                     .buttonStyle(KeyStyle(kind: .primary, radius: 22))
                     .frame(width: 88 * k)
                     .minHeight(44)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 44 * k)
             }
         }
     }
